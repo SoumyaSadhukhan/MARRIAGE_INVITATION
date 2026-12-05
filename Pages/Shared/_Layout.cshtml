@@ -1,0 +1,48 @@
+@using Microsoft.Extensions.Options
+@using WeddingInvitation.Models
+@inject IOptionsSnapshot<WeddingInvitationSettings> SettingsSnapshot
+@{
+    var cfg = SettingsSnapshot.Value;
+    var site = cfg.Site;
+    var theme = cfg.Theme;
+    var pageTitle = ViewData["Title"]?.ToString();
+    var resolvedTitle = string.IsNullOrWhiteSpace(pageTitle) ? site.PageTitle : $"{pageTitle} | {site.PageTitle}";
+}
+<!DOCTYPE html>
+<html lang="@site.HtmlLang">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@resolvedTitle</title>
+    <meta name="description" content="@site.MetaDescription" />
+    <meta property="og:title" content="@site.OpenGraphTitle" />
+    <meta property="og:description" content="@site.OpenGraphDescription" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>@site.FaviconEmoji</text></svg>" />
+    @if (!string.IsNullOrWhiteSpace(theme.DisplayFontUrl))
+    {
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link href="@theme.DisplayFontUrl" rel="stylesheet" />
+    }
+    <style>
+        :root {
+            --crimson-deep: @theme.CrimsonDeep;
+            --crimson-mid: @theme.CrimsonMid;
+            --crimson-bright: @theme.CrimsonBright;
+            --gold-primary: @theme.GoldPrimary;
+            --gold-light: @theme.GoldLight;
+            --gold-soft: @theme.GoldSoft;
+            --ivory-parchment: @theme.IvoryParchment;
+            --warm-ink: @theme.WarmInk;
+            --font-display: @Html.Raw(theme.DisplayFontFamily);
+            --font-body: @Html.Raw(theme.BodyFontFamily);
+        }
+    </style>
+    <link rel="stylesheet" href="~/css/invitation.css" asp-append-version="true" />
+</head>
+<body>
+    @RenderBody()
+    <script src="~/js/invitation.js" asp-append-version="true" defer></script>
+</body>
+</html>

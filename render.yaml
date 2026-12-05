@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: marriage-invitation
+    runtime: docker
+    branch: deploy
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production

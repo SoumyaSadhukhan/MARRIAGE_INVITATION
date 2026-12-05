@@ -1,0 +1,832 @@
+@page
+@model WeddingInvitation.Pages.IndexModel
+@using System.Text.Json
+@{
+    var cfg = Model.Invitation;
+    var hero = cfg.Hero;
+    var shubho = cfg.Shubhodrishti;
+    var scroll = cfg.WeddingDateScroll;
+    var events = cfg.EventsSection;
+    var story = cfg.OurStorySection;
+    var reception = cfg.ReceptionCard;
+    var map = cfg.VenueMap;
+    var rsvp = cfg.Rsvp;
+    var curtain = cfg.CurtainEntrance;
+    var controls = cfg.Controls;
+    var footer = cfg.Footer;
+
+    var navIds = new[] { "hero", "shubhodrishti", "wedding-date", "events", "our-story", "reception", "venue" };
+    var navCount = Math.Min(navIds.Length, controls.NavSectionLabels.Count);
+
+    var clientConfigJson = JsonSerializer.Serialize(new
+    {
+        htmlLang = cfg.Site.HtmlLang,
+        enablePetalsByDefault = cfg.Theme.EnablePetalsByDefault,
+        petalCount = Math.Clamp(cfg.Theme.PetalCount, 0, 48),
+        music = new
+        {
+            enabled = cfg.Music.Enabled,
+            autoStartOnCurtainOpen = cfg.Music.AutoStartOnCurtainOpen,
+            audioUrl = cfg.Music.AudioUrl,
+            volume = Math.Clamp(cfg.Music.Volume, 0.05, 1.0),
+            playSynthesizedFallback = cfg.Music.PlaySynthesizedShehnaiFallback,
+            tempoBpm = Math.Clamp(cfg.Music.MelodyTempoBpm, 40, 140),
+            playLabel = controls.MusicPlayLabel,
+            pauseLabel = controls.MusicPauseLabel
+        },
+        petalsControl = new
+        {
+            pauseLabel = controls.MotionPauseLabel,
+            resumeLabel = controls.MotionResumeLabel
+        },
+        curtain = new
+        {
+            enabled = curtain.Enabled
+        },
+        shubhodrishti = new
+        {
+            revealPrompt = shubho.RevealPrompt,
+            hidePrompt = shubho.HidePrompt,
+            revealedMessage = shubho.RevealedMessage
+        },
+        weddingDateScroll = new
+        {
+            isoTarget = scroll.WeddingIsoDateTime,
+            tapPrompt = scroll.TapPrompt,
+            openedPrompt = scroll.OpenedPrompt,
+            countdownEndedText = scroll.CountdownEndedText
+        },
+        venueMap = new
+        {
+            address = $"{map.VenueName}, {map.VenueAddress}",
+            copiedMessage = map.AddressCopiedMessage
+        },
+        rsvp = new
+        {
+            submitLabel = rsvp.SubmitLabel,
+            submittingLabel = rsvp.SubmittingLabel,
+            validationErrorText = rsvp.ValidationErrorText
+        }
+    });
+}
+
+<a href="#hero-heading" class="skip-link visually-hidden">@controls.SkipToContentLabel</a>
+
+@* Ambient Falling Petals Canvas Layer (compositor-animated CSS particles) *@
+<div id="petal-stage" class="petal-stage" aria-hidden="true"></div>
+
+@* Fixed Top Floating Dock: Section Dots + Music + Motion Toggle + RSVP *@
+<header class="top-dock">
+    <nav class="section-dots-nav" aria-label="@hero.EventBadgeText">
+        <ul>
+            @for (var i = 0; i < navCount; i++)
+            {
+                <li>
+                    <a href="#@navIds[i]" class="section-dot @(i == 0 ? "is-active" : "")" data-nav-target="@navIds[i]" aria-label="@controls.NavSectionLabels[i]">
+                        <span class="dot-pip" aria-hidden="true"></span>
+                        <span class="dot-tooltip">@controls.NavSectionLabels[i]</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </nav>
+
+    <div class="dock-actions">
+        @if (cfg.Music.Enabled)
+        {
+            <button type="button" id="music-toggle" class="dock-pill">
+                <span class="music-bars" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+                <span class="dock-pill-text">@controls.MusicPlayLabel</span>
+            </button>
+        }
+
+        <button type="button" id="petals-toggle" class="dock-pill dock-pill-icon" aria-label="@controls.MotionPauseLabel">
+            <span aria-hidden="true">🌸</span>
+            <span class="dock-pill-text">@controls.MotionPauseLabel</span>
+        </button>
+
+        @if (rsvp.Enabled)
+        {
+            <button type="button" class="dock-pill dock-pill-gold" command="show-modal" commandfor="rsvp-dialog" data-open-rsvp>
+                <span aria-hidden="true">💌</span>
+                <span>@controls.RsvpQuickButtonLabel</span>
+            </button>
+        }
+    </div>
+</header>
+
+@* Scene 1: Velvet Curtain & Ornate Rajbari Gate Entrance *@
+@if (curtain.Enabled)
+{
+    <div id="curtain-stage" class="curtain-stage" role="region" aria-label="@curtain.HeaderTitle">
+        <div class="palace-gates-layer" aria-hidden="true">
+            <div class="gate-arch-banner">
+                <span>@curtain.GateWelcomeText</span>
+            </div>
+            <div class="gate-leaf gate-leaf-left">
+                <div class="gate-panel-inner">
+                    <div class="gate-medallion"></div>
+                    <div class="gate-knocker"></div>
+                </div>
+            </div>
+            <div class="gate-leaf gate-leaf-right">
+                <div class="gate-panel-inner">
+                    <div class="gate-medallion"></div>
+                    <div class="gate-knocker"></div>
+                </div>
+            </div>
+            <div class="gate-floor-alpana"></div>
+        </div>
+
+        <div class="velvet-valance" aria-hidden="true"></div>
+        <div class="velvet-panel velvet-left" aria-hidden="true">
+            <div class="velvet-fringe"></div>
+        </div>
+        <div class="velvet-panel velvet-right" aria-hidden="true">
+            <div class="velvet-fringe"></div>
+        </div>
+
+        <div class="curtain-center-cta">
+            <button type="button" id="open-curtain-btn" class="curtain-medallion-btn">
+                <span class="medallion-ring" aria-hidden="true">
+                    <span class="medallion-om">@curtain.CenterSymbol</span>
+                </span>
+                <span class="curtain-prompt">@curtain.PromptText</span>
+                <span class="curtain-subprompt">@curtain.SubPromptText</span>
+            </button>
+            <button type="button" id="skip-curtain-btn" class="curtain-skip-btn">
+                @curtain.SkipButtonText
+            </button>
+        </div>
+    </div>
+}
+
+<main id="main-content" class="invitation-main">
+
+    @* SECTION 1: ROYAL RAJBARI HERO & INVITATION CARD *@
+    <section id="hero" class="stage-section hero-section" data-section="hero">
+        <div class="rajbari-backdrop" aria-hidden="true">
+            <svg class="hero-palace-svg" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice">
+                <defs>
+                    <linearGradient id="palaceGlow" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#FDE9B2" stop-opacity="0.9" />
+                        <stop offset="100%" stop-color="#B98A32" stop-opacity="0.22" />
+                    </linearGradient>
+                    <linearGradient id="skyTint" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#38020D" />
+                        <stop offset="100%" stop-color="#6B0A1D" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                <rect width="1200" height="420" fill="url(#skyTint)" />
+                @* Twinkling Night Stars *@
+                <g fill="#FFF0C2" opacity="0.65">
+                    <circle cx="130" cy="70" r="2.2" />
+                    <circle cx="290" cy="48" r="1.6" />
+                    <circle cx="445" cy="95" r="2.4" />
+                    <circle cx="770" cy="52" r="2.0" />
+                    <circle cx="940" cy="84" r="2.5" />
+                    <circle cx="1095" cy="60" r="1.8" />
+                </g>
+                @* Swaying Royal Chandeliers *@
+                <g class="chandelier-sway" transform="translate(260, 0)">
+                    <line x1="0" y1="0" x2="0" y2="56" stroke="#E9C36A" stroke-width="2" />
+                    <path d="M-38,76 Q0,104 38,76 L26,56 L-26,56 Z" fill="#F9DF96" opacity="0.9" />
+                    <circle cx="-24" cy="54" r="5" fill="#FFF8DC" />
+                    <circle cx="0" cy="48" r="6" fill="#FFF8DC" />
+                    <circle cx="24" cy="54" r="5" fill="#FFF8DC" />
+                </g>
+                <g class="chandelier-sway" transform="translate(940, 0)">
+                    <line x1="0" y1="0" x2="0" y2="56" stroke="#E9C36A" stroke-width="2" />
+                    <path d="M-38,76 Q0,104 38,76 L26,56 L-26,56 Z" fill="#F9DF96" opacity="0.9" />
+                    <circle cx="-24" cy="54" r="5" fill="#FFF8DC" />
+                    <circle cx="0" cy="48" r="6" fill="#FFF8DC" />
+                    <circle cx="24" cy="54" r="5" fill="#FFF8DC" />
+                </g>
+                @* Heritage Rajbari Silhouette with Illuminated Arches *@
+                <g opacity="0.95">
+                    <path d="M80,420 L80,260 L150,260 L150,220 C175,180 215,180 240,220 L240,260 L340,260 L340,195 L430,195 L430,150 Q600,45 770,150 L770,195 L860,195 L860,260 L960,260 L960,220 C985,180 1025,180 1050,220 L1050,260 L1120,260 L1120,420 Z" fill="#500614" stroke="#E9C36A" stroke-width="2" />
+                    <circle cx="600" cy="95" r="9" fill="#FFF0C2" />
+                    <path d="M510,420 L510,270 Q600,205 690,270 L690,420 Z" fill="url(#palaceGlow)" />
+                    <path d="M385,420 L385,290 Q425,245 465,290 L465,420 Z" fill="url(#palaceGlow)" />
+                    <path d="M735,420 L735,290 Q775,245 815,290 L815,420 Z" fill="url(#palaceGlow)" />
+                    <rect x="172" y="295" width="44" height="65" rx="22" fill="#FDE9B2" opacity="0.55" />
+                    <rect x="984" y="295" width="44" height="65" rx="22" fill="#FDE9B2" opacity="0.55" />
+                </g>
+            </svg>
+        </div>
+
+        <article class="royal-card hero-card reveal-on-scroll">
+            <span class="corner-filigree tl" aria-hidden="true"></span>
+            <span class="corner-filigree tr" aria-hidden="true"></span>
+            <span class="corner-filigree bl" aria-hidden="true"></span>
+            <span class="corner-filigree br" aria-hidden="true"></span>
+
+            <div class="sacred-crest">
+                <span class="crest-symbol" aria-hidden="true">@curtain.CenterSymbol</span>
+                <p class="top-ribbon">@hero.TopRibbonText</p>
+            </div>
+
+            <p class="invocation-line">@hero.InvocationText</p>
+            <p class="kicker-subtitle">@hero.SubtitleAboveNames</p>
+
+            <h1 id="hero-heading" tabindex="-1" class="couple-names-heading">
+                <span class="name-foil">@hero.GroomName</span>
+                <span class="connector-emblem">@hero.ConnectorSymbol</span>
+                <span class="name-foil">@hero.BrideName</span>
+            </h1>
+
+            <div class="parents-grid">
+                <p class="parent-line">@hero.GroomParents</p>
+                <p class="parent-line">@hero.BrideParents</p>
+            </div>
+
+            <div class="gold-divider" aria-hidden="true">
+                <span>✦</span>
+            </div>
+
+            <p class="hero-blessing">@hero.BlessingLine</p>
+
+            <div class="hero-event-badge">
+                <span>@hero.EventBadgeText</span>
+            </div>
+
+            <a href="#shubhodrishti" class="scroll-cue">
+                <span>@hero.ScrollCueText</span>
+                <span class="scroll-chevron" aria-hidden="true">↓</span>
+            </a>
+        </article>
+    </section>
+
+    @* SECTION 2: INTERACTIVE SHUBHODRISHTI COUPLE ILLUSTRATION *@
+    <section id="shubhodrishti" class="stage-section" data-section="shubhodrishti">
+        <div class="section-header reveal-on-scroll">
+            <p class="section-kicker">@shubho.Kicker</p>
+            <h2 class="section-title">@shubho.Title</h2>
+            <p class="section-caption">@shubho.Caption</p>
+        </div>
+
+        <div id="shubhodrishti-stage" class="shubho-stage royal-card reveal-on-scroll">
+            <span class="corner-filigree tl" aria-hidden="true"></span>
+            <span class="corner-filigree tr" aria-hidden="true"></span>
+
+            <div class="mandap-garland" aria-hidden="true">
+                <span class="fairy-strand"></span>
+            </div>
+
+            <div class="mandap-illustration-wrap">
+                <svg class="shubho-svg" viewBox="0 0 460 360" role="img" aria-labelledby="shubho-svg-title">
+                    <title id="shubho-svg-title">@shubho.Title — @hero.GroomName @hero.ConnectorSymbol @hero.BrideName</title>
+                    <defs>
+                        <linearGradient id="stageGlow" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#8A102A" />
+                            <stop offset="100%" stop-color="#4A0412" />
+                        </linearGradient>
+                        <radialGradient id="auraLight" cx="50%" cy="45%" r="50%">
+                            <stop offset="0%" stop-color="#FFE79B" stop-opacity="0.45" />
+                            <stop offset="100%" stop-color="#FFE79B" stop-opacity="0" />
+                        </radialGradient>
+                        <linearGradient id="paanLeafGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#58B347" />
+                            <stop offset="100%" stop-color="#226829" />
+                        </linearGradient>
+                    </defs>
+
+                    @* Back Mandap Arch & Pillars *@
+                    <rect x="20" y="18" width="420" height="324" rx="22" fill="url(#stageGlow)" stroke="#E9C36A" stroke-width="2.5" />
+                    <circle cx="230" cy="160" r="135" fill="url(#auraLight)" class="shubho-aura" />
+
+                    @* Twin Banana Plants & Mangal Ghot Pots *@
+                    <g fill="#2E7D32" opacity="0.9">
+                        <path d="M55,275 Q30,220 48,175 Q68,215 65,275 Z" />
+                        <path d="M62,275 Q85,220 75,180 Q58,220 55,275 Z" />
+                        <path d="M405,275 Q430,220 412,175 Q392,215 395,275 Z" />
+                        <path d="M398,275 Q375,220 385,180 Q402,220 405,275 Z" />
+                    </g>
+                    <g fill="#D88B3A" stroke="#F8D878" stroke-width="1.5">
+                        <ellipse cx="62" cy="296" rx="16" ry="18" />
+                        <ellipse cx="398" cy="296" rx="16" ry="18" />
+                    </g>
+                    @* Coconuts on Ghot *@
+                    <circle cx="62" cy="276" r="8" fill="#6D4C41" />
+                    <circle cx="398" cy="276" r="8" fill="#6D4C41" />
+
+                    @* Top Marigold Garland Curves *@
+                    <path d="M30,42 Q130,85 230,45 Q330,85 430,42" fill="none" stroke="#F59E0B" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 14" />
+                    <path d="M30,42 Q130,85 230,45 Q330,85 430,42" fill="none" stroke="#FFE082" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 15" />
+
+                    @* GROOM (Left) *@
+                    <g transform="translate(150, 128)">
+                        @* Topor Conical Crown *@
+                        <polygon points="0,-78 -26,-24 26,-24" fill="#FFF8E7" stroke="#E9C36A" stroke-width="2" />
+                        <circle cx="0" cy="-81" r="5" fill="#E9C36A" />
+                        <circle cx="-26" cy="-24" r="5" fill="#FDE9B2" />
+                        <circle cx="26" cy="-24" r="5" fill="#FDE9B2" />
+                        @* Head & Hair *@
+                        <ellipse cx="0" cy="0" rx="28" ry="30" fill="#E5A982" />
+                        <path d="M-28,-6 Q-28,-32 0,-32 Q28,-32 28,-6 L24,-18 Q0,-26 -24,-18 Z" fill="#2A1215" />
+                        @* Groom Eyes & Warm Smile *@
+                        <circle cx="-10" cy="-2" r="3" fill="#2A1215" />
+                        <circle cx="10" cy="-2" r="3" fill="#2A1215" />
+                        <path d="M-8,12 Q0,18 8,12" fill="none" stroke="#7A2622" stroke-width="2.5" stroke-linecap="round" />
+                        @* Panjabi + Crimson Jor Shawl *@
+                        <path d="M-42,155 L-34,42 Q0,30 34,42 L42,155 Z" fill="#FFF4DE" stroke="#E9C36A" stroke-width="2" />
+                        <path d="M-24,42 L26,155 L8,155 L-32,48 Z" fill="#B5122B" stroke="#E9C36A" stroke-width="1.5" />
+                        @* Garland around Groom Neck *@
+                        <path d="M-24,44 Q0,98 24,44" fill="none" stroke="#F6AD2B" stroke-width="8" stroke-linecap="round" />
+                    </g>
+
+                    @* Floating Heart Sparkle Between Groom & Bride (lights up on reveal) *@
+                    <g transform="translate(230, 118)">
+                        <g class="shubho-heart-glow">
+                            <path d="M0,10 C-14,-4 -26,10 -12,24 L0,36 L12,24 C26,10 14,-4 0,10 Z" fill="#FF6B8B" stroke="#FFE082" stroke-width="1.8" />
+                        </g>
+                    </g>
+
+                    @* BRIDE (Right) *@
+                    <g transform="translate(306, 134)">
+                        @* Mukut Crown *@
+                        <path d="M-26,-24 L-18,-56 L0,-66 L18,-56 L26,-24 Z" fill="#FFF8EA" stroke="#E9C36A" stroke-width="2" />
+                        <circle cx="0" cy="-68" r="4.5" fill="#D81B60" />
+                        @* Crimson Veil Back *@
+                        <path d="M-36,-18 Q0,-45 36,-18 L48,148 L-48,148 Z" fill="#A00E2A" />
+                        @* Face *@
+                        <ellipse cx="0" cy="0" rx="27" ry="29" fill="#EBB48F" />
+                        <path d="M-27,-4 Q-26,-30 0,-30 Q26,-30 27,-4 Q18,-20 0,-20 Q-18,-20 -27,-4 Z" fill="#1F0D10" />
+                        @* Chandan Bindi Art & Sindoor *@
+                        <circle cx="0" cy="-14" r="3.5" fill="#C61430" />
+                        <circle cx="-11" cy="-16" r="1.4" fill="#FFF8EB" />
+                        <circle cx="11" cy="-16" r="1.4" fill="#FFF8EB" />
+                        @* Bride Eyes & Blushing Smile *@
+                        <ellipse cx="-10" cy="-2" rx="3.4" ry="2.6" fill="#220D10" />
+                        <ellipse cx="10" cy="-2" rx="3.4" ry="2.6" fill="#220D10" />
+                        <circle cx="-15" cy="6" r="4" fill="#FF7C8B" opacity="0.55" />
+                        <circle cx="15" cy="6" r="4" fill="#FF7C8B" opacity="0.55" />
+                        <path d="M-7,11 Q0,17 7,11" fill="none" stroke="#9B1B30" stroke-width="2.4" stroke-linecap="round" />
+                        @* Benarasi Saree & Gold Necklace *@
+                        <path d="M-40,148 L-30,38 Q0,28 30,38 L40,148 Z" fill="#C91534" stroke="#E9C36A" stroke-width="2" />
+                        <path d="M-18,38 Q0,54 18,38" fill="none" stroke="#F6C85F" stroke-width="5" stroke-linecap="round" />
+                        <path d="M-24,42 Q0,92 24,42" fill="none" stroke="#F6AD2B" stroke-width="7" stroke-linecap="round" />
+                        @* Twin Interactive Green Paan (Betel) Leaves Covering Face *@
+                        <g class="paan-leaf paan-leaf-left">
+                            <path d="M-2,24 C-34,14 -38,-22 -4,-34 C12,-18 14,8 -2,24 Z" fill="url(#paanLeafGrad)" stroke="#BCEE9E" stroke-width="1.5" />
+                            <path d="M-4,-30 Q-12,-4 -2,22" fill="none" stroke="#DDF7C8" stroke-width="1.2" opacity="0.7" />
+                        </g>
+                        <g class="paan-leaf paan-leaf-right">
+                            <path d="M2,24 C34,14 38,-22 4,-34 C-12,-18 -14,8 2,24 Z" fill="url(#paanLeafGrad)" stroke="#BCEE9E" stroke-width="1.5" />
+                            <path d="M4,-30 Q12,-4 2,22" fill="none" stroke="#DDF7C8" stroke-width="1.2" opacity="0.7" />
+                        </g>
+                    </g>
+
+                    @* Decorative Gold Alpana Carpet Bottom *@
+                    <ellipse cx="230" cy="306" rx="135" ry="18" fill="none" stroke="#E9C36A" stroke-width="2" stroke-dasharray="6 4" />
+                </svg>
+            </div>
+
+            <div class="shubho-tags">
+                <span class="couple-tag">@shubho.GroomTag</span>
+                <span class="couple-tag">@shubho.BrideTag</span>
+            </div>
+
+            <div class="shubho-action-row">
+                <button type="button" id="paan-toggle-btn" class="cta-gold-btn" aria-expanded="false">
+                    <span aria-hidden="true">🌿</span>
+                    <span id="paan-toggle-label">@shubho.RevealPrompt</span>
+                </button>
+                <p id="shubho-live-status" class="shubho-status" aria-live="polite"></p>
+            </div>
+        </div>
+    </section>
+
+    @* SECTION 3: UNROLLING SCROLL WEDDING DATE + LIVE COUNTDOWN *@
+    <section id="wedding-date" class="stage-section" data-section="wedding-date">
+        <div class="section-header reveal-on-scroll">
+            <p class="section-kicker">@scroll.Kicker</p>
+            <h2 class="section-title">@scroll.Title</h2>
+        </div>
+
+        <div class="scroll-wrapper reveal-on-scroll">
+            <div class="scroll-rod scroll-rod-top" aria-hidden="true">
+                <span class="rod-knob"></span>
+                <span class="rod-bar"></span>
+                <span class="rod-knob"></span>
+            </div>
+
+            <div class="scroll-toggle-bar">
+                <button type="button"
+                        id="scroll-toggle-btn"
+                        class="scroll-handle-btn"
+                        aria-expanded="true"
+                        aria-controls="scroll-parchment-body">
+                    <span id="scroll-prompt-text">@scroll.OpenedPrompt</span>
+                </button>
+            </div>
+
+            <div id="scroll-parchment-body" class="scroll-parchment is-unrolled">
+                <div class="scroll-parchment-inner">
+                    <p class="scroll-weekday">@scroll.WeekdayText</p>
+                    <p class="scroll-day-number">@scroll.DayNumberText</p>
+                    <p class="scroll-month-year">@scroll.MonthYearText</p>
+                    <div class="scroll-gold-rule" aria-hidden="true">❖</div>
+                    <p class="scroll-bengali-date">@scroll.BengaliDateText</p>
+                    <p class="scroll-lagna">@scroll.LagnaTimeText</p>
+                </div>
+            </div>
+
+            <div class="scroll-rod scroll-rod-bottom" aria-hidden="true">
+                <span class="rod-knob"></span>
+                <span class="rod-bar"></span>
+                <span class="rod-knob"></span>
+                <span class="scroll-tassel"></span>
+            </div>
+
+            @* Live Countdown Grid *@
+            <div class="countdown-strip" aria-label="@scroll.Title">
+                <div class="countdown-box">
+                    <span id="cd-days" class="cd-value">00</span>
+                    <span class="cd-label">@scroll.CountdownLabels.Days</span>
+                </div>
+                <div class="countdown-box">
+                    <span id="cd-hours" class="cd-value">00</span>
+                    <span class="cd-label">@scroll.CountdownLabels.Hours</span>
+                </div>
+                <div class="countdown-box">
+                    <span id="cd-minutes" class="cd-value">00</span>
+                    <span class="cd-label">@scroll.CountdownLabels.Minutes</span>
+                </div>
+                <div class="countdown-box">
+                    <span id="cd-seconds" class="cd-value">00</span>
+                    <span class="cd-label">@scroll.CountdownLabels.Seconds</span>
+                </div>
+            </div>
+            <p id="countdown-complete-note" class="countdown-ended" hidden>@scroll.CountdownEndedText</p>
+
+            <div class="calendar-cta-wrap">
+                <a class="cta-gold-btn" href="/api/calendar.ics" download="wedding-invitation.ics">
+                    <span aria-hidden="true">📅</span>
+                    <span>@scroll.AddToCalendarLabel</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    @* SECTION 4: INTERACTIVE EVENTS ITINERARY CAROUSEL *@
+    <section id="events" class="stage-section" data-section="events">
+        <div class="section-header reveal-on-scroll">
+            <p class="section-kicker">@events.Kicker</p>
+            <h2 class="section-title">@events.Title</h2>
+            <p class="section-caption">@events.Subtitle</p>
+        </div>
+
+        <div class="carousel-shell reveal-on-scroll">
+            <ul id="events-track" class="events-scroller" tabindex="0" aria-label="@events.Title">
+                @foreach (var item in events.Items)
+                {
+                    <li class="event-card event-theme-@item.ThemeVariant">
+                        <div class="event-card-lights" aria-hidden="true"></div>
+                        <div class="event-glyph" aria-hidden="true">@item.IconGlyph</div>
+                        <h3 class="event-title">@item.Title</h3>
+                        <p class="event-subtitle">@item.Subtitle</p>
+                        <div class="event-meta-list">
+                            <p><span aria-hidden="true">📆</span> @item.DateText</p>
+                            <p><span aria-hidden="true">🕰️</span> @item.TimeText</p>
+                            <p><span aria-hidden="true">📍</span> @item.VenueText</p>
+                        </div>
+                        <div class="event-dress-pill">
+                            <span class="dress-dots" aria-hidden="true">
+                                @foreach (var dotColor in item.DressDotColors)
+                                {
+                                    <span style="background-color: @dotColor;"></span>
+                                }
+                            </span>
+                            <span>@events.DressCodePrefix @item.DressCodeText</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            <div class="carousel-controls">
+                <button type="button" id="events-prev-btn" class="circle-nav-btn" aria-label="@events.PrevAriaLabel">‹</button>
+                <div id="events-dots" class="carousel-dots" aria-hidden="true">
+                    @for (var i = 0; i < events.Items.Count; i++)
+                    {
+                        <button type="button" class="carousel-dot @(i == 0 ? "is-active" : "")" data-slide-index="@i" aria-label="@events.Items[i].Title"></button>
+                    }
+                </div>
+                <button type="button" id="events-next-btn" class="circle-nav-btn" aria-label="@events.NextAriaLabel">›</button>
+            </div>
+        </div>
+    </section>
+
+    @* SECTION 5: OUR STORY ARCH-FRAMED PORTRAIT CAROUSEL *@
+    <section id="our-story" class="stage-section" data-section="our-story">
+        <div class="section-header reveal-on-scroll">
+            <p class="section-kicker">@story.Kicker</p>
+            <h2 class="section-title">@story.Title</h2>
+        </div>
+
+        <div class="story-carousel-shell reveal-on-scroll">
+            <div class="story-stage">
+                <ul id="story-track" class="story-track" tabindex="0" aria-label="@story.Title">
+                    @for (var i = 0; i < story.Slides.Count; i++)
+                    {
+                        var slide = story.Slides[i];
+                        <li class="story-slide @(i == 1 ? "is-active" : "")" data-story-index="@i">
+                            <figure class="story-arch-figure">
+                                <div class="mughal-arch-frame">
+                                    <span class="arch-scallop" aria-hidden="true"></span>
+                                    <img src="@slide.ImageUrl"
+                                         alt="@slide.AltText"
+                                         width="600"
+                                         height="800"
+                                         loading="lazy"
+                                         decoding="async" />
+                                    @if (!string.IsNullOrWhiteSpace(slide.TagText))
+                                    {
+                                        <span class="story-tag-pill">@slide.TagText</span>
+                                    }
+                                </div>
+                                <figcaption class="story-caption">@slide.Caption</figcaption>
+                            </figure>
+                        </li>
+                    }
+                </ul>
+            </div>
+
+            <div class="carousel-controls">
+                <button type="button" id="story-prev-btn" class="circle-nav-btn" aria-label="@story.PrevAriaLabel">‹</button>
+                <div id="story-dots" class="carousel-dots">
+                    @for (var i = 0; i < story.Slides.Count; i++)
+                    {
+                        <button type="button" class="carousel-dot @(i == 1 ? "is-active" : "")" data-story-dot="@i" aria-label="@story.Slides[i].TagText"></button>
+                    }
+                </div>
+                <button type="button" id="story-next-btn" class="circle-nav-btn" aria-label="@story.NextAriaLabel">›</button>
+            </div>
+        </div>
+    </section>
+
+    @* SECTION 6: RECEPTION INVITATION CARD & RSVP + WISHES *@
+    <section id="reception" class="stage-section" data-section="reception">
+        <article class="royal-card reception-tilted-card reveal-on-scroll">
+            <span class="corner-filigree tl" aria-hidden="true"></span>
+            <span class="corner-filigree tr" aria-hidden="true"></span>
+            <span class="corner-filigree bl" aria-hidden="true"></span>
+            <span class="corner-filigree br" aria-hidden="true"></span>
+
+            <div class="reception-chandelier" aria-hidden="true">
+                <svg viewBox="0 0 180 76" width="160" height="68">
+                    <line x1="90" y1="0" x2="90" y2="20" stroke="#E9C36A" stroke-width="2" />
+                    <path d="M38,44 Q90,72 142,44 L124,22 L56,22 Z" fill="#FDE7A2" opacity="0.9" />
+                    <circle cx="62" cy="20" r="4" fill="#FFF8DC" />
+                    <circle cx="90" cy="14" r="5" fill="#FFF8DC" />
+                    <circle cx="118" cy="20" r="4" fill="#FFF8DC" />
+                </svg>
+            </div>
+
+            <p class="section-kicker">@reception.HeaderKicker</p>
+            <h2 class="section-title">@reception.Title</h2>
+            <p class="reception-copy">@reception.InvitationLine</p>
+
+            <div class="reception-details-box">
+                <p class="rec-date">@reception.DayDateText</p>
+                <p class="rec-time">@reception.TimeText</p>
+                <p class="rec-venue">@reception.VenueText</p>
+                <p class="rec-note">@reception.NoteText</p>
+            </div>
+
+            @if (rsvp.Enabled)
+            {
+                <div class="reception-cta-row">
+                    <button type="button" class="cta-gold-btn" command="show-modal" commandfor="rsvp-dialog" data-open-rsvp>
+                        <span aria-hidden="true">💌</span>
+                        <span>@reception.RsvpCtaLabel</span>
+                    </button>
+                </div>
+            }
+
+            <p class="blessings-sign">@reception.BlessingsFooter</p>
+        </article>
+
+        @if (rsvp.ShowRecentWishes)
+        {
+            <section class="wishes-wall royal-card reveal-on-scroll" aria-labelledby="wishes-heading">
+                <h3 id="wishes-heading" class="wishes-heading">@rsvp.RecentWishesHeading</h3>
+                <ul id="wishes-list" class="wishes-list">
+                    @foreach (var wish in Model.RecentWishes)
+                    {
+                        if (!string.IsNullOrWhiteSpace(wish.BlessingMessage))
+                        {
+                            <li class="wish-card">
+                                <p class="wish-message">“@wish.BlessingMessage”</p>
+                                <p class="wish-author">— @wish.GuestName</p>
+                            </li>
+                        }
+                    }
+                </ul>
+            </section>
+        }
+    </section>
+
+    @* SECTION 7: ILLUSTRATED VENUE ROUTE MAP & FOOTER *@
+    <section id="venue" class="stage-section" data-section="venue">
+        <div class="section-header reveal-on-scroll">
+            <p class="section-kicker">@map.Kicker</p>
+            <h2 class="section-title">@map.Title</h2>
+        </div>
+
+        <article class="royal-card map-card reveal-on-scroll">
+            <div class="illustrated-map-canvas">
+                <svg class="venue-map-svg" viewBox="0 0 600 320" role="img" aria-labelledby="venue-map-svg-title">
+                    <title id="venue-map-svg-title">@map.Title — @map.VenueName, @map.VenueAddress</title>
+                    <defs>
+                        <linearGradient id="parchmentMap" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#FFF5DF" />
+                            <stop offset="100%" stop-color="#F6DFB6" />
+                        </linearGradient>
+                    </defs>
+                    <rect width="600" height="320" rx="18" fill="url(#parchmentMap)" />
+                    @* Map Street Grid Lines *@
+                    <g stroke="#DFC08B" stroke-width="8" stroke-linecap="round" fill="none" opacity="0.72">
+                        <path d="M0,90 L600,90" />
+                        <path d="M0,225 L600,225" />
+                        <path d="M165,0 L165,320" />
+                        <path d="M430,0 L430,320" />
+                    </g>
+                    @* Dotted Route Line from Start Landmark to Venue Pin *@
+                    <path class="route-dash-anim"
+                          d="M115,255 L115,155 Q115,125 145,125 L360,125 Q395,125 395,160 L395,175 L468,175"
+                          fill="none"
+                          stroke="#8F0E26"
+                          stroke-width="4.5"
+                          stroke-linecap="round"
+                          stroke-dasharray="10 10" />
+                    @* Start Origin Marker *@
+                    <circle cx="115" cy="255" r="8" fill="#8F0E26" stroke="#FFF8EA" stroke-width="3" />
+                    @* Stylized Map Labels Driven by appsettings.json *@
+                    <text x="120" y="286" text-anchor="middle" fill="#5D242E" font-size="15" font-weight="600">@map.StartLandmarkLabel</text>
+                    <text x="275" y="76" text-anchor="middle" fill="#866235" font-size="14" font-weight="600">@map.MidLandmarkLabel</text>
+                    <text x="430" y="255" text-anchor="middle" fill="#866235" font-size="14" font-weight="600">@map.SideLandmarkLabel</text>
+                    @* Destination Venue Palace Pin *@
+                    <g class="map-pin-pulse" transform="translate(476, 150)">
+                        <circle cx="0" cy="0" r="32" fill="#E9C36A" opacity="0.28" />
+                        <path d="M-24,18 L-24,-6 L-12,-18 L0,-28 L12,-18 L24,-6 L24,18 Z" fill="#8B0B24" stroke="#F8D878" stroke-width="2.5" />
+                        <rect x="-7" y="-2" width="14" height="20" rx="7" fill="#FFE79B" />
+                    </g>
+                    <text x="476" y="196" text-anchor="middle" fill="#780B20" font-size="16" font-weight="700">@map.DestinationPinLabel</text>
+                </svg>
+            </div>
+
+            <div class="venue-text-block">
+                <h3 class="venue-name">@map.VenueName</h3>
+                <p class="venue-address">@map.VenueAddress</p>
+            </div>
+
+            <div class="venue-actions">
+                <a class="cta-gold-btn" href="@map.GoogleMapsUrl" target="_blank" rel="noopener noreferrer">
+                    <span aria-hidden="true">📍</span>
+                    <span>@map.DirectionsButtonLabel</span>
+                </a>
+                <button type="button" id="copy-address-btn" class="cta-outline-btn">
+                    <span aria-hidden="true">📋</span>
+                    <span>@map.CopyAddressButtonLabel</span>
+                </button>
+                @if (rsvp.Enabled)
+                {
+                    <button type="button" class="cta-outline-btn" command="show-modal" commandfor="rsvp-dialog" data-open-rsvp>
+                        <span aria-hidden="true">🗓️</span>
+                        <span>@map.DetailsButtonLabel</span>
+                    </button>
+                }
+            </div>
+            <p id="copy-address-feedback" class="copy-feedback" aria-live="polite"></p>
+        </article>
+    </section>
+
+</main>
+
+@* ARCHITECTURAL PALACE SILHOUETTE FOOTER *@
+<footer class="invitation-footer">
+    <div class="footer-palace-skyline" aria-hidden="true">
+        <svg viewBox="0 0 800 130" preserveAspectRatio="xMidYMax slice">
+            <path d="M0,130 L0,88 L110,88 L110,60 Q140,36 170,60 L170,88 L295,88 L295,52 Q400,5 505,52 L505,88 L630,88 L630,60 Q660,36 690,60 L690,88 L800,88 L800,130 Z" fill="#32030D" stroke="#C5983C" stroke-width="1.5" />
+            <rect x="382" y="64" width="36" height="54" rx="18" fill="#FCE29C" opacity="0.65" />
+            <rect x="128" y="84" width="24" height="34" rx="12" fill="#FCE29C" opacity="0.45" />
+            <rect x="648" y="84" width="24" height="34" rx="12" fill="#FCE29C" opacity="0.45" />
+        </svg>
+    </div>
+    <div class="footer-content">
+        <p class="footer-monogram">@footer.CoupleMonogram</p>
+        <p class="footer-tagline">@footer.Tagline</p>
+        <p class="footer-signature">@footer.FamilySignature</p>
+        <p class="footer-note">@footer.CopyrightNote</p>
+    </div>
+</footer>
+
+@* NATIVE TOP-LAYER RSVP MODAL DIALOG (zero custom role="dialog"/aria-modal per modern guidance) *@
+@if (rsvp.Enabled)
+{
+    <dialog id="rsvp-dialog" closedby="any" aria-labelledby="rsvp-dialog-title">
+        <div class="dialog-frame">
+            <span class="corner-filigree tl" aria-hidden="true"></span>
+            <span class="corner-filigree tr" aria-hidden="true"></span>
+
+            <div class="dialog-header">
+                <h1 id="rsvp-dialog-title" class="dialog-title">@rsvp.DialogTitle</h1>
+                <button type="button" id="rsvp-close-btn" class="dialog-close-btn" aria-label="@rsvp.CloseLabel">✕</button>
+            </div>
+            <p class="dialog-subtitle">@rsvp.DialogSubtitle</p>
+
+            <form id="rsvp-form" novalidate>
+                <div class="form-field">
+                    <label for="rsvp-name">@rsvp.NameLabel <span aria-hidden="true">*</span></label>
+                    <input type="text"
+                           id="rsvp-name"
+                           name="GuestName"
+                           autocomplete="name"
+                           required
+                           minlength="2"
+                           maxlength="120"
+                           placeholder="@rsvp.NamePlaceholder"
+                           aria-describedby="rsvp-name-error"
+                           autofocus />
+                    <span id="rsvp-name-error" class="field-error" aria-live="polite"></span>
+                </div>
+
+                <div class="form-field">
+                    <label for="rsvp-contact">@rsvp.ContactLabel</label>
+                    <input type="text"
+                           id="rsvp-contact"
+                           name="Contact"
+                           autocomplete="tel"
+                           maxlength="120"
+                           placeholder="@rsvp.ContactPlaceholder" />
+                </div>
+
+                <fieldset class="form-fieldset">
+                    <legend>@rsvp.AttendanceLabel</legend>
+                    <div class="radio-row">
+                        <div class="radio-option">
+                            <input type="radio" id="attend-yes" name="Attending" value="true" checked />
+                            <label for="attend-yes">@rsvp.AttendYesLabel</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="attend-no" name="Attending" value="false" />
+                            <label for="attend-no">@rsvp.AttendNoLabel</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="form-field">
+                    <label for="rsvp-guests">@rsvp.GuestCountLabel</label>
+                    <input type="number"
+                           id="rsvp-guests"
+                           name="GuestCount"
+                           inputmode="numeric"
+                           min="1"
+                           max="15"
+                           value="2" />
+                </div>
+
+                @if (rsvp.EventChoices.Count > 0)
+                {
+                    <fieldset class="form-fieldset">
+                        <legend>@rsvp.EventsAttendingLabel</legend>
+                        <div class="checkbox-grid">
+                            @for (var i = 0; i < rsvp.EventChoices.Count; i++)
+                            {
+                                var choiceId = $"evt-choice-{i}";
+                                <div class="checkbox-option">
+                                    <input type="checkbox" id="@choiceId" name="SelectedEvents" value="@rsvp.EventChoices[i]" checked="@(i == rsvp.EventChoices.Count - 1)" />
+                                    <label for="@choiceId">@rsvp.EventChoices[i]</label>
+                                </div>
+                            }
+                        </div>
+                    </fieldset>
+                }
+
+                <div class="form-field">
+                    <label for="rsvp-blessing">@rsvp.BlessingLabel</label>
+                    <textarea id="rsvp-blessing"
+                              name="BlessingMessage"
+                              rows="3"
+                              maxlength="500"
+                              placeholder="@rsvp.BlessingPlaceholder"></textarea>
+                </div>
+
+                <div id="rsvp-status-banner" class="rsvp-status-banner" role="status" aria-live="polite" hidden></div>
+
+                <div class="dialog-actions">
+                    <button type="submit" id="rsvp-submit-btn" class="cta-gold-btn">
+                        @rsvp.SubmitLabel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+}
+
+<script id="invitation-config" type="application/json">
+@Html.Raw(clientConfigJson)
+</script>
