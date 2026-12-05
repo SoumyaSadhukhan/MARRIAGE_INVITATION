@@ -479,11 +479,12 @@
             <p class="section-caption">@events.Subtitle</p>
         </div>
 
-        <div class="carousel-shell reveal-on-scroll">
+        <div class="carousel-shell reveal-on-scroll" role="region" aria-roledescription="carousel" aria-label="@events.Title">
             <ul id="events-track" class="events-scroller" tabindex="0" aria-label="@events.Title">
-                @foreach (var item in events.Items)
+                @for (var i = 0; i < events.Items.Count; i++)
                 {
-                    <li class="event-card event-theme-@item.ThemeVariant">
+                    var item = events.Items[i];
+                    <li class="event-card event-theme-@item.ThemeVariant" role="group" aria-roledescription="slide" aria-label="@($"{i + 1} / {events.Items.Count}")">
                         <div class="event-card-lights" aria-hidden="true"></div>
                         <div class="event-glyph" aria-hidden="true">@item.IconGlyph</div>
                         <h3 class="event-title">@item.Title</h3>
@@ -508,10 +509,10 @@
 
             <div class="carousel-controls">
                 <button type="button" id="events-prev-btn" class="circle-nav-btn" aria-label="@events.PrevAriaLabel">‹</button>
-                <div id="events-dots" class="carousel-dots" aria-hidden="true">
+                <div id="events-dots" class="carousel-dots">
                     @for (var i = 0; i < events.Items.Count; i++)
                     {
-                        <button type="button" class="carousel-dot @(i == 0 ? "is-active" : "")" data-slide-index="@i" aria-label="@events.Items[i].Title"></button>
+                        <button type="button" class="carousel-dot @(i == 0 ? "is-active" : "")" data-slide-index="@i" aria-current="@(i == 0 ? "true" : "false")" aria-label="@events.Items[i].Title"></button>
                     }
                 </div>
                 <button type="button" id="events-next-btn" class="circle-nav-btn" aria-label="@events.NextAriaLabel">›</button>
@@ -526,13 +527,32 @@
             <h2 class="section-title">@story.Title</h2>
         </div>
 
-        <div class="story-carousel-shell reveal-on-scroll">
-            <div class="story-stage">
+        @{
+            var initialStoryIdx = story.Slides.Count > 1 ? 1 : 0;
+        }
+        <div class="story-carousel-shell reveal-on-scroll" role="region" aria-roledescription="carousel" aria-label="@story.Title">
+            <div id="story-stage" class="story-stage">
+                <div class="story-arch-halo" aria-hidden="true"></div>
                 <ul id="story-track" class="story-track" tabindex="0" aria-label="@story.Title">
                     @for (var i = 0; i < story.Slides.Count; i++)
                     {
                         var slide = story.Slides[i];
-                        <li class="story-slide @(i == 1 ? "is-active" : "")" data-story-index="@i">
+                        var total = story.Slides.Count;
+                        var roleClass = total <= 1
+                            ? "is-active"
+                            : i == initialStoryIdx
+                                ? "is-active"
+                                : i == (initialStoryIdx - 1 + total) % total
+                                    ? "is-prev"
+                                    : i == (initialStoryIdx + 1) % total
+                                        ? "is-next"
+                                        : "is-hidden";
+
+                        <li class="story-slide @roleClass"
+                            data-story-index="@i"
+                            role="group"
+                            aria-roledescription="slide"
+                            aria-label="@($"{i + 1} / {total}")">
                             <figure class="story-arch-figure">
                                 <div class="mughal-arch-frame">
                                     <span class="arch-scallop" aria-hidden="true"></span>
@@ -541,7 +561,8 @@
                                          width="600"
                                          height="800"
                                          loading="lazy"
-                                         decoding="async" />
+                                         decoding="async"
+                                         draggable="false" />
                                     @if (!string.IsNullOrWhiteSpace(slide.TagText))
                                     {
                                         <span class="story-tag-pill">@slide.TagText</span>
@@ -554,12 +575,18 @@
                 </ul>
             </div>
 
+            <p id="story-live-status" class="visually-hidden" role="status" aria-live="polite"></p>
+
             <div class="carousel-controls">
                 <button type="button" id="story-prev-btn" class="circle-nav-btn" aria-label="@story.PrevAriaLabel">‹</button>
                 <div id="story-dots" class="carousel-dots">
                     @for (var i = 0; i < story.Slides.Count; i++)
                     {
-                        <button type="button" class="carousel-dot @(i == 1 ? "is-active" : "")" data-story-dot="@i" aria-label="@story.Slides[i].TagText"></button>
+                        <button type="button"
+                                class="carousel-dot @(i == initialStoryIdx ? "is-active" : "")"
+                                data-story-dot="@i"
+                                aria-current="@(i == initialStoryIdx ? "true" : "false")"
+                                aria-label="@story.Slides[i].TagText"></button>
                     }
                 </div>
                 <button type="button" id="story-next-btn" class="circle-nav-btn" aria-label="@story.NextAriaLabel">›</button>

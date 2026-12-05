@@ -377,11 +377,25 @@
     const cards = Array.from(eventsTrack.children);
     let activeEventIndex = 0;
 
+    const syncEventDots = (activeIdx) => {
+      eventDots.forEach((dot, idx) => {
+        const active = idx === activeIdx;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-current', active ? 'true' : 'false');
+      });
+    };
+
     const scrollToEvent = (index) => {
       const clamped = (index + cards.length) % cards.length;
+      const targetCard = cards[clamped];
+      if (!targetCard) return;
       activeEventIndex = clamped;
-      cards[clamped]?.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
-      eventDots.forEach((dot, idx) => dot.classList.toggle('is-active', idx === clamped));
+      const targetLeft = targetCard.offsetLeft - (eventsTrack.clientWidth - targetCard.offsetWidth) / 2;
+      eventsTrack.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: reducedMotionQuery.matches ? 'auto' : 'smooth',
+      });
+      syncEventDots(clamped);
     };
 
     eventsPrev?.addEventListener('click', () => scrollToEvent(activeEventIndex - 1));
@@ -402,40 +416,130 @@
           bestIdx = idx;
         }
       });
-      activeEventIndex = bestIdx;
-      eventDots.forEach((dot, idx) => dot.classList.toggle('is-active', idx === bestIdx));
+      if (bestIdx !== activeEventIndex) {
+        activeEventIndex = bestIdx;
+        syncEventDots(bestIdx);
+      }
     }, { passive: true });
   }
 
   // ---------------------------------------------------------------------------
-  // 8. Our Story Arched Portrait Carousel
+  // 8. Our Story 3D Stacked Coverflow Arch Carousel (Swipe, Click, Keyboard)
   // ---------------------------------------------------------------------------
+  const storyStage = document.getElementById('story-stage');
   const storyTrack = document.getElementById('story-track');
   const storyDots = document.querySelectorAll('#story-dots .carousel-dot');
   const storyPrev = document.getElementById('story-prev-btn');
   const storyNext = document.getElementById('story-next-btn');
+  const storyLiveStatus = document.getElementById('story-live-status');
 
   if (storyTrack) {
     const slides = Array.from(storyTrack.children);
+    const total = slides.length;
     let activeStory = slides.findIndex((s) => s.classList.contains('is-active'));
     if (activeStory < 0) activeStory = 0;
 
-    const setStorySlide = (index, scrollIntoView = true) => {
-      if (slides.length === 0) return;
-      const clamped = (index + slides.length) % slides.length;
-      activeStory = clamped;
-      slides.forEach((s, idx) => s.classList.toggle('is-active', idx === clamped));
-      storyDots.forEach((d, idx) => d.classList.toggle('is-active', idx === clamped));
-      if (scrollIntoView) {
-        slides[clamped]?.scrollIntoView({ behavior: reducedMotionQuery.matches ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+    const applyCoverflowClasses = (announce = false) => {
+      if (total === 0) return;
+      const prevIdx = (activeStory - 1 + total) % total;
+      const nextIdx = (activeStory + 1) % total;
+
+      slides.forEach((slide, idx) => {
+        slide.classList.remove('is-active', 'is-prev', 'is-next', 'is-hidden', 'is-dragging');
+        slide.style.removeProperty('--drag-x');
+        if (idx === activeStory) {
+          slide.classList.add('is-active');
+        } else if (total > 1 && idx === prevIdx) {
+          slide.classList.add('is-prev');
+        } else if (total > 2 && idx === nextIdx) {
+          slide.classList.add('is-next');
+        } else {
+          slide.classList.add('is-hidden');
+        }
+      });
+
+      storyDots.forEach((dot, idx) => {
+        const active = idx === activeStory;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-current', active ? 'true' : 'false');
+      });
+
+      if (announce && storyLiveStatus) {
+        const caption = slides[activeStory]?.querySelector('.story-caption')?.textContent || '';
+        storyLiveStatus.textContent = `${activeStory + 1} / ${total}: ${caption}`;
       }
     };
+
+    const setStorySlide = (index, announce = true) => {
+      if (total === 0) return;
+      activeStory = (index + total) % total;
+      applyCoverflowClasses(announce);
+    };
+
+    applyCoverflowClasses(false);
 
     storyPrev?.addEventListener('click', () => setStorySlide(activeStory - 1));
     storyNext?.addEventListener('click', () => setStorySlide(activeStory + 1));
     storyDots.forEach((dot, idx) => {
       dot.addEventListener('click', () => setStorySlide(idx));
     });
+
+    slides.forEach((slide, idx) => {
+      slide.addEventListener('click', () => {
+        if (slide.classList.contains('is-prev') || slide.classList.contains('is-next')) {
+          setStorySlide(idx);
+        }
+      });
+    });
+
+    storyTrack.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        setStorySlide(activeStory - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        setStorySlide(activeStory + 1);
+      }
+    });
+
+    // Fluid pointer swipe physics along X axis (preserving vertical pan-y scrolling)
+    if (storyStage && total > 1) {
+      let dragStartX = null;
+      let dragDeltaX = 0;
+
+      storyStage.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        dragStartX = e.clientX;
+        dragDeltaX = 0;
+        slides.forEach((s) => s.classList.add('is-dragging'));
+      });
+
+      storyStage.addEventListener('pointermove', (e) => {
+        if (dragStartX === null) return;
+        dragDeltaX = Math.max(-130, Math.min(130, e.clientX - dragStartX));
+        if (!reducedMotionQuery.matches) {
+          slides.forEach((s) => s.style.setProperty('--drag-x', `${dragDeltaX}px`));
+        }
+      });
+
+      const endSwipe = () => {
+        if (dragStartX === null) return;
+        const threshold = 42;
+        const delta = dragDeltaX;
+        dragStartX = null;
+        dragDeltaX = 0;
+        if (delta <= -threshold) {
+          setStorySlide(activeStory + 1);
+        } else if (delta >= threshold) {
+          setStorySlide(activeStory - 1);
+        } else {
+          applyCoverflowClasses(false);
+        }
+      };
+
+      storyStage.addEventListener('pointerup', endSwipe);
+      storyStage.addEventListener('pointercancel', endSwipe);
+    }
   }
 
   // ---------------------------------------------------------------------------
